@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Stok Barang – Pencatatan Barang Masuk & Keluar</title>
+<meta name="claude:search" content="Aplikasi pencatatan barang masuk dan keluar dengan dashboard harga dan sisa stok. Tambah barang, catat transaksi, lihat nilai persediaan dan peringatan stok menipis. Mirip aplikasi kasir atau inventori sederhana untuk toko kecil. Dilengkapi login username dan password dengan peran admin dan staf. Data tersimpan di browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--fg:#1c2430;--mut:#6b7686;--bd:#dde3ea;--pri:#2563eb;--in:#15803d;--out:#c2410c;--warn:#b91c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root:not([data-theme="light"]){}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--card:#19212b;--fg:#e8edf3;--mut:#93a0b1;--bd:#2a3542;--pri:#5b8def;--in:#4ade80;--out:#fb923c;--warn:#f87171}}
+:root[data-theme="dark"]{--bg:#10151c;--card:#19212b;--fg:#e8edf3;--mut:#93a0b1;--bd:#2a3542;--pri:#5b8def;--in:#4ade80;--out:#fb923c;--warn:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+header{padding:16px;max-width:1000px;margin:auto}h1{margin:0;font-size:20px}
+nav{display:flex;gap:6px;padding:0 16px;max-width:1000px;margin:auto;overflow-x:auto}
+nav button{border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:9px 14px;border-radius:8px;font-size:14px;white-space:nowrap}
+nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+main{max-width:1000px;margin:auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid .card{margin:0}.k{color:var(--mut);font-size:12px}.v{font-size:20px;font-weight:650;margin-top:2px}
+h2{font-size:15px;margin:0 0 10px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{color:var(--mut);font-weight:600;font-size:12px}td.n,th.n{text-align:right}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
+input,select{padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font-size:15px;width:100%}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--pri);color:#fff;font-size:14px;font-weight:600}
+.btn.g{background:transparent;color:var(--mut);border:1px solid var(--bd)}.btn.in{background:var(--in);color:#000}.btn.out{background:var(--out);color:#000}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}.ok{background:#16a34a22;color:var(--in)}.low{background:#dc262622;color:var(--warn)}.mi{color:var(--in)}.mo{color:var(--out)}
+.bar{height:10px;background:var(--bd);border-radius:5px;min-width:80px}.bar i{display:block;height:100%;border-radius:5px;background:var(--pri)}.bar i.l{background:var(--warn)}
+.lg{max-width:420px;margin:30px auto}.x{background:none;border:0;color:var(--warn);font-size:13px}#msg{color:var(--warn);font-size:13px;min-height:18px;margin-top:8px}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body>
+<header><h1>📦 Stok Barang</h1><div class="k">Catat barang masuk &amp; keluar, pantau harga dan sisa stok</div><div id="ub"></div></header>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID'),num=n=>Number(n).toLocaleString('id-ID'),today=()=>new Date().toISOString().slice(0,10);
+const KEY='stokbarang-v1';let D={items:[],tx:[]},tab='dash',msg='',me=null,tries=0,lock=0;const SK='stok-sess';
+try{const s=localStorage.getItem(KEY);if(s)D=JSON.parse(s)}catch(e){}
+if(!D.items.length&&!D.tx.length&&!(()=>{try{return localStorage.getItem(KEY)}catch(e){}})())sample();
+D.users=D.users||[];
+function sample(){D={items:[{id:1,kode:'BRG-001',nama:'Beras 5 kg',beli:58000,jual:65000,min:10},{id:2,kode:'BRG-002',nama:'Minyak Goreng 2 L',beli:34000,jual:38000,min:8},{id:3,kode:'BRG-003',nama:'Gula Pasir 1 kg',beli:15500,jual:17500,min:10},{id:4,kode:'BRG-004',nama:'Kopi Bubuk 200 g',beli:12000,jual:15000,min:5}],
+tx:[{id:1,t:'masuk',item:1,q:40,d:'2026-12-01',c:'Stok awal'},{id:2,t:'masuk',item:2,q:30,d:'2026-12-01',c:'Stok awal'},{id:3,t:'masuk',item:3,q:25,d:'2026-12-01',c:'Stok awal'},{id:4,t:'masuk',item:4,q:12,d:'2026-12-01',c:'Stok awal'},{id:5,t:'keluar',item:1,q:28,d:'2026-12-08',c:'Penjualan'},{id:6,t:'keluar',item:2,q:24,d:'2026-12-10',c:'Penjualan'},{id:7,t:'keluar',item:4,q:9,d:'2026-12-12',c:'Penjualan'}]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function stok(id){return D.tx.filter(x=>x.item==id).reduce((s,x)=>s+(x.t=='masuk'?x.q:-x.q),0)}
+const nm=id=>(D.items.find(i=>i.id==id)||{nama:'(dihapus)'}).nama;
+const nid=a=>a.reduce((m,x)=>Math.max(m,x.id),0)+1;
+const tabs=[['dash','Dashboard'],['tx','Barang Masuk/Keluar'],['items','Daftar Barang'],['hist','Riwayat'],['laporan','Laporan Belanja'],['users','Pengguna']];
+function render(){
+ if(!me)return loginv();
+ const vis=tabs.filter(t=>me.role=='admin'||!['items','users','laporan'].includes(t[0]));
+ if(!vis.some(t=>t[0]==tab))tab='dash';
+ ub.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="k">👤 ${esc(me.nama)} · ${me.role=='admin'?'Admin':'Staf'}</span><button class="btn g" onclick="logout()">Keluar</button></div>`;
+ nav.innerHTML=vis.map(([k,v])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';msg='';render()">${v}</button>`).join('');
+ app.innerHTML={dash,tx:txv,items:itemsv,hist,users:usersv,laporan:laporanv}[tab]();
+}
+function dash(){
+ const rows=D.items.map(i=>({...i,s:stok(i.id)}));
+ const nilai=rows.reduce((a,r)=>a+r.s*r.beli,0),jual=rows.reduce((a,r)=>a+r.s*r.jual,0),low=rows.filter(r=>r.s<=r.min);
+ const mx=Math.max(1,...rows.map(r=>r.s)),bulan=today().slice(0,7);
+ const m=D.tx.filter(x=>x.d.startsWith(bulan)),mi=m.filter(x=>x.t=='masuk').reduce((a,x)=>a+x.q,0),mo=m.filter(x=>x.t=='keluar').reduce((a,x)=>a+x.q,0);
+ return `<div class="grid"><div class="card"><div class="k">Jenis barang</div><div class="v">${rows.length}</div></div>
+ <div class="card"><div class="k">Nilai stok (harga beli)</div><div class="v">${rp(nilai)}</div></div>
+ <div class="card"><div class="k">Potensi nilai jual</div><div class="v">${rp(jual)}</div></div>
+ <div class="card"><div class="k">Stok menipis</div><div class="v" style="color:${low.length?'var(--warn)':'inherit'}">${low.length}</div></div>
+ <div class="card"><div class="k">Bulan ini: masuk / keluar</div><div class="v"><span class="mi">${num(mi)}</span> / <span class="mo">${num(mo)}</span></div></div></div>
+ <div class="card"><h2>Harga &amp; sisa stok</h2><div class="tw"><table><tr><th>Barang</th><th class="n">Harga beli</th><th class="n">Harga jual</th><th class="n">Margin</th><th class="n">Sisa stok</th><th>Level</th><th class="n">Nilai stok</th><th>Status</th></tr>
+ ${rows.map(r=>`<tr><td>${esc(r.nama)}<div class="k">${esc(r.kode)}</div></td><td class="n">${rp(r.beli)}</td><td class="n">${rp(r.jual)}</td><td class="n">${r.beli?Math.round((r.jual-r.beli)/r.beli*100):0}%</td><td class="n"><b>${num(r.s)}</b></td>
+ <td><div class="bar"><i class="${r.s<=r.min?'l':''}" style="width:${Math.max(2,r.s/mx*100)}%"></i></div></td><td class="n">${rp(r.s*r.beli)}</td><td><span class="tag ${r.s<=r.min?'low':'ok'}">${r.s<=0?'Habis':r.s<=r.min?'Menipis':'Aman'}</span></td></tr>`).join('')||'<tr><td colspan="8">Belum ada barang.</td></tr>'}</table></div></div>
+ <div class="card"><h2>Transaksi terakhir</h2>${histTable(D.tx.slice().sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id).slice(0,6),false)}</div>`}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function txv(){
+ if(!D.items.length)return '<div class="card">Tambahkan barang dulu di tab Daftar Barang.</div>';
+ return `<div class="card"><h2>Catat transaksi</h2><form id="f"><label>Barang<select id="fi">${D.items.map(i=>`<option value="${i.id}">${esc(i.nama)} (stok ${num(stok(i.id))})</option>`).join('')}</select></label>
+ <label>Jumlah<input id="fq" type="number" min="1" step="1" required></label><label>Tanggal<input id="fd" type="date" value="${today()}"></label><label>Catatan<input id="fc" placeholder="mis. Supplier / Penjualan"></label>
+ <button type="button" class="btn in" onclick="addTx('masuk')">＋ Barang masuk</button><button type="button" class="btn out" onclick="addTx('keluar')">－ Barang keluar</button></form><div id="msg">${msg}</div></div>`}
+function addTx(t){const item=+fi.value,q=Math.floor(+fq.value);if(!q||q<1){msg='Isi jumlah yang valid.';return render2()}
+ if(t=='keluar'&&q>stok(item)){msg='Stok tidak cukup. Sisa stok '+num(stok(item))+'.';return render2()}
+ D.tx.push({id:nid(D.tx),t,item,q,d:fd.value||today(),c:fc.value,u:me.nama,h:(D.items.find(i=>i.id==item)||{}).beli});save();msg='Tersimpan: '+(t=='masuk'?'masuk ':'keluar ')+q+' × '+nm(item);render2()}
+function render2(){const k=fi&&fi.value;render();if(k&&document.getElementById('fi'))fi.value=k}
+function itemsv(){
+ return `<div class="card"><h2>Tambah barang</h2><form><label>Kode<input id="ik" placeholder="BRG-005"></label><label>Nama<input id="in"></label><label>Harga beli (Rp)<input id="ib" type="number" min="0"></label><label>Harga jual (Rp)<input id="ij" type="number" min="0"></label><label>Stok minimum<input id="im" type="number" min="0" value="5"></label><button type="button" class="btn" onclick="addItem()">Simpan barang</button></form><div id="msg">${msg}</div></div>
+ <div class="card"><div class="tw"><table><tr><th>Kode</th><th>Nama</th><th class="n">Harga beli</th><th class="n">Harga jual</th><th class="n">Min</th><th class="n">Stok</th><th></th></tr>
+ ${D.items.map(i=>`<tr><td>${esc(i.kode)}</td><td>${esc(i.nama)}</td><td class="n"><input style="width:110px" type="number" value="${i.beli}" onchange="upd(${i.id},'beli',this.value)"></td><td class="n"><input style="width:110px" type="number" value="${i.jual}" onchange="upd(${i.id},'jual',this.value)"></td><td class="n"><input style="width:70px" type="number" value="${i.min}" onchange="upd(${i.id},'min',this.value)"></td><td class="n">${num(stok(i.id))}</td><td><button class="x" onclick="delItem(${i.id})">Hapus</button></td></tr>`).join('')}</table></div>
+ <p class="k">Ubah harga langsung di tabel. Data tersimpan di browser ini.</p><button class="btn g" onclick="resetAll()">Kosongkan semua data</button></div>`}
+function addItem(){const nama=document.getElementById('in').value.trim();if(!nama){msg='Nama barang wajib diisi.';return render()}
+ D.items.push({id:nid(D.items),kode:ik.value.trim()||'BRG-'+String(nid(D.items)).padStart(3,'0'),nama,beli:+ib.value||0,jual:+ij.value||0,min:+im.value||0});save();msg='Barang ditambahkan.';render()}
+function upd(id,f,v){D.items.find(i=>i.id==id)[f]=+v||0;save()}
+function delItem(id){const i=D.items.find(x=>x.id==id);if(!document.getElementById('cf'+id)){const b=event.target;b.id='cf'+id;b.textContent='Yakin? Klik lagi';return}
+ D.items=D.items.filter(x=>x.id!=id);D.tx=D.tx.filter(x=>x.item!=id);save();render()}
+function resetAll(){const b=event.target;if(b.dataset.c!=1){b.dataset.c=1;b.textContent='Yakin? Klik lagi untuk menghapus semua';return}D={items:[],tx:[],users:D.users};save();render()}
+function histTable(list,del){return `<div class="tw"><table><tr><th>Tanggal</th><th>Jenis</th><th>Barang</th><th class="n">Jumlah</th><th class="n">Nilai</th><th>Catatan</th><th>Oleh</th>${del?'<th></th>':''}</tr>
+ ${list.map(x=>{const i=D.items.find(z=>z.id==x.item)||{beli:0,jual:0};return `<tr><td>${x.d}</td><td class="${x.t=='masuk'?'mi':'mo'}">${x.t=='masuk'?'▲ Masuk':'▼ Keluar'}</td><td>${esc(nm(x.item))}</td><td class="n">${num(x.q)}</td><td class="n">${rp(x.q*(x.t=='masuk'?i.beli:i.jual))}</td><td>${esc(x.c||'')}</td><td>${esc(x.u||'-')}</td>${del?`<td><button class="x" onclick="delTx(${x.id})">Batalkan</button></td>`:''}</tr>`}).join('')||'<tr><td colspan="7">Belum ada transaksi.</td></tr>'}</table></div>`}
+function hist(){return `<div class="card"><h2>Riwayat transaksi</h2>${histTable(D.tx.slice().sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id),me.role=='admin')}<p class="k">Nilai barang masuk memakai harga beli, barang keluar memakai harga jual saat ini.</p></div>`}
+function delTx(id){const t=D.tx.find(x=>x.id==id);D.tx=D.tx.filter(x=>x.id!=id);if(stok(t.item)<0){D.tx.push(t);event.target.textContent='Tidak bisa: stok jadi minus';return}save();render()}
+// ===== Laporan belanja =====
+let rep={a:today().slice(0,8)+'01',b:today(),i:'',m:''};
+function repData(){const rows=D.tx.filter(x=>x.t=='masuk'&&x.d>=rep.a&&x.d<=rep.b&&(!rep.i||x.item==rep.i)).map(x=>{const it=D.items.find(z=>z.id==x.item)||{nama:'(dihapus)',kode:'-',beli:0};const h=x.h??it.beli;return{d:x.d,kode:it.kode,nama:it.nama,q:x.q,h,tot:x.q*h,c:x.c||'',u:x.u||''}}).sort((p,q)=>p.d.localeCompare(q.d));
+ const byD={},byI={};rows.forEach(r=>{const a=byD[r.d]=byD[r.d]||{d:r.d,n:0,q:0,tot:0};a.n++;a.q+=r.q;a.tot+=r.tot;const b=byI[r.nama]=byI[r.nama]||{nama:r.nama,q:0,tot:0};b.q+=r.q;b.tot+=r.tot});
+ return{rows,dates:Object.values(byD),items:Object.values(byI).sort((a,b)=>b.tot-a.tot),tot:rows.reduce((s,r)=>s+r.tot,0),q:rows.reduce((s,r)=>s+r.q,0)}}
+const T=(h,r,f)=>`<div class="tw"><table><tr>${h.map(([l,n])=>`<th class="${n?'n':''}">${l}</th>`).join('')}</tr>${r.map(c=>`<tr>${c.map((v,i)=>`<td class="${h[i][1]?'n':''}">${v}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">Tidak ada pembelian pada periode ini.</td></tr>`}${f&&r.length?`<tr>${f.map((v,i)=>`<td class="${h[i][1]?'n':''}"><b>${v}</b></td>`).join('')}</tr>`:''}</table></div>`;
+function laporanv(){const R=repData();
+ return `<div class="card"><h2>Laporan belanja material (barang masuk)</h2><form onsubmit="return false"><label>Dari tanggal<input type="date" value="${rep.a}" onchange="rep.a=this.value;rep.m='';render()"></label><label>Sampai tanggal<input type="date" value="${rep.b}" onchange="rep.b=this.value;rep.m='';render()"></label><label>Barang<select onchange="rep.i=this.value;rep.m='';render()"><option value="">Semua barang</option>${D.items.map(i=>`<option value="${i.id}" ${rep.i==i.id?'selected':''}>${esc(i.nama)}</option>`).join('')}</select></label><button type="button" class="btn" onclick="dlXlsx()">⬇ Unduh Excel</button></form><div id="msg">${rep.m}</div></div>
+ <div class="grid"><div class="card"><div class="k">Total belanja</div><div class="v">${rp(R.tot)}</div></div><div class="card"><div class="k">Jumlah transaksi</div><div class="v">${R.rows.length}</div></div><div class="card"><div class="k">Total unit dibeli</div><div class="v">${num(R.q)}</div></div><div class="card"><div class="k">Hari belanja</div><div class="v">${R.dates.length}</div></div></div>
+ <div class="card"><h2>Ringkasan per tanggal</h2>${T([['Tanggal'],['Transaksi',1],['Total unit',1],['Total belanja',1]],R.dates.map(x=>[x.d,x.n,num(x.q),rp(x.tot)]),['Total',R.rows.length,num(R.q),rp(R.tot)])}</div>
+ <div class="card"><h2>Ringkasan per barang</h2>${T([['Barang'],['Total unit',1],['Total belanja',1]],R.items.map(x=>[esc(x.nama),num(x.q),rp(x.tot)]),['Total',num(R.q),rp(R.tot)])}</div>
+ <div class="card"><h2>Rincian pembelian</h2>${T([['Tanggal'],['Barang'],['Jumlah',1],['Harga beli',1],['Total',1],['Catatan'],['Oleh']],R.rows.map(r=>[r.d,esc(r.nama),num(r.q),rp(r.h),rp(r.tot),esc(r.c),esc(r.u||'-')]))}<p class="k">Total memakai harga beli saat transaksi dicatat. Transaksi lama tanpa harga memakai harga beli barang saat ini.</p></div>`}
+async function dlXlsx(){const R=repData();if(!R.rows.length){rep.m='Tidak ada data pada periode ini.';return render()}
+ if(typeof XLSX=='undefined'){rep.m='Library Excel belum termuat. Cek koneksi internet lalu muat ulang halaman.';return render()}
+ const wb=XLSX.utils.book_new(),per=['Periode: '+rep.a+' s/d '+rep.b];
+ const add=(n,a,w)=>{const s=XLSX.utils.aoa_to_sheet(a);s['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,s,n)};
+ add('Per Tanggal',[['Laporan Belanja Material per Tanggal'],per,[],['Tanggal','Jumlah transaksi','Total unit','Total belanja (Rp)'],...R.dates.map(x=>[x.d,x.n,x.q,x.tot]),['TOTAL',R.rows.length,R.q,R.tot]],[14,18,12,20]);
+ add('Per Barang',[['Laporan Belanja Material per Barang'],per,[],['Barang','Total unit','Total belanja (Rp)'],...R.items.map(x=>[x.nama,x.q,x.tot]),['TOTAL',R.q,R.tot]],[28,12,20]);
+ add('Rincian',[['Rincian Pembelian Material'],per,[],['Tanggal','Kode','Barang','Jumlah','Harga beli (Rp)','Total (Rp)','Catatan','Dicatat oleh'],...R.rows.map(r=>[r.d,r.kode,r.nama,r.q,r.h,r.tot,r.c,r.u]),['TOTAL','','',R.q,'',R.tot,'','']],[12,12,28,10,16,16,22,16]);
+ const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),name='Laporan-Belanja_'+rep.a+'_sd_'+rep.b+'.xlsx';
+ let dl=null;try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch(e){}
+ try{
+  if(dl){await dl.save({filename:name,data:new Blob([buf])});rep.m='File Excel tersimpan.'}
+  else{const u=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);rep.m='File Excel diunduh.'}
+ }catch(e){rep.m=e&&e.code=='declined'?'Unduhan dibatalkan.':'Gagal mengunduh: '+((e&&e.message)||'coba lagi')}
+ render()}
+// ===== Login & pengguna =====
+async function hash(p,s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const salt=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+function lm(t){document.getElementById('lmsg').textContent=t}
+function loginv(){nav.innerHTML='';ub.innerHTML='';const first=!D.users.length;
+ app.innerHTML=`<div class="card lg"><h2>${first?'Buat akun admin pertama':'Masuk'}</h2><form onsubmit="doLogin();return false" style="grid-template-columns:1fr"><label>Username<input id="lu" autocomplete="username"></label><label>Password<input id="lp" type="password" autocomplete="${first?'new-password':'current-password'}"></label>${first?'<label>Ulangi password<input id="lp2" type="password" autocomplete="new-password"></label>':''}<button class="btn">${first?'Buat akun &amp; masuk':'Masuk'}</button></form><div id="lmsg" style="color:var(--warn);font-size:13px;margin-top:8px"></div>${first?'<p class="k">Akun pertama otomatis menjadi Admin. Tambah staf di tab Pengguna.</p>':''}</div>`}
+async function doLogin(){const u=lu.value.trim().toLowerCase(),p=lp.value;
+ if(!D.users.length){if(u.length<3||p.length<6)return lm('Username min. 3 karakter dan password min. 6 karakter.');if(p!=lp2.value)return lm('Konfirmasi password tidak sama.');
+  const s=salt();const nu={id:1,nama:u,salt:s,hash:await hash(p,s),role:'admin'};D.users.push(nu);save();return enter(nu)}
+ if(Date.now()<lock)return lm('Terlalu banyak percobaan. Tunggu sekitar 30 detik.');
+ const x=D.users.find(z=>z.nama==u);const ok=x&&(await hash(p,x.salt))==x.hash;
+ if(!ok){if(++tries>=5){lock=Date.now()+30000;tries=0}return lm('Username atau password salah.')}
+ tries=0;enter(x)}
+function enter(u){me=u;try{sessionStorage.setItem(SK,String(u.id))}catch(e){}tab='dash';msg='';render()}
+function logout(){me=null;try{sessionStorage.removeItem(SK)}catch(e){}render()}
+function usersv(){return `<div class="card"><h2>Tambah pengguna</h2><form onsubmit="return false"><label>Username<input id="nu" autocomplete="off"></label><label>Password (min. 6)<input id="np" type="password" autocomplete="new-password"></label><label>Peran<select id="nr"><option value="staff">Staf (catat transaksi)</option><option value="admin">Admin (kelola semua)</option></select></label><button type="button" class="btn" onclick="addUser()">Tambah</button></form><div id="msg">${msg}</div></div>
+ <div class="card"><div class="tw"><table><tr><th>Username</th><th>Peran</th><th></th></tr>${D.users.map(u=>`<tr><td>${esc(u.nama)}${u.id==me.id?' (Anda)':''}</td><td>${u.role=='admin'?'Admin':'Staf'}</td><td><button class="x" onclick="resetPw(${u.id})">Reset password</button> ${u.id==me.id?'':`<button class="x" onclick="delUser(${u.id})">Hapus</button>`}</td></tr>`).join('')}</table></div><p class="k">Reset password: isi kolom Password di atas, lalu klik Reset password pada baris pengguna. Staf hanya bisa melihat dashboard, mencatat barang masuk/keluar, dan melihat riwayat.</p></div>`}
+async function addUser(){const u=nu.value.trim().toLowerCase(),p=np.value;
+ if(u.length<3||p.length<6){msg='Username min. 3 karakter dan password min. 6 karakter.';return render()}
+ if(D.users.some(x=>x.nama==u)){msg='Username sudah dipakai.';return render()}
+ const s=salt();D.users.push({id:nid(D.users),nama:u,salt:s,hash:await hash(p,s),role:nr.value});save();msg='Pengguna '+u+' ditambahkan.';render()}
+async function resetPw(id){const p=np.value;if(p.length<6){msg='Isi kolom Password baru (min. 6) di atas, lalu klik Reset password.';return render()}
+ const x=D.users.find(z=>z.id==id);x.salt=salt();x.hash=await hash(p,x.salt);save();msg='Password '+x.nama+' diubah.';render()}
+function delUser(id){const b=event.target;if(b.dataset.c!=1){b.dataset.c=1;b.textContent='Yakin? Klik lagi';return}D.users=D.users.filter(x=>x.id!=id);save();render()}
+try{const id=sessionStorage.getItem(SK);me=D.users.find(u=>String(u.id)==id)||null}catch(e){}
+render();
+</script></body></html>
